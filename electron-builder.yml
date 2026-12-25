@@ -1,0 +1,28 @@
+appId: ru.cleanyoutube.desktop
+productName: YouTube Чистый
+directories:
+  output: release
+files:
+  - dist-desktop/**/*
+  - electron/**/*
+  - public/pwa-512x512.png
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: public/pwa-512x512.png
+nsis:
+  artifactName: YouTube-Clean-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: YouTube Чистый
+portable:
+  artifactName: YouTube-Clean-Portable-${version}.${ext}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YouTube Чистый _atv</string>
+    <string name="title_activity_main">YouTube Чистый _atv</string>
+    <string name="package_name">ru.cleanyoutube.app_atv</string>
+    <string name="custom_url_scheme">ru.cleanyoutube.app_atv</string>
+</resources>

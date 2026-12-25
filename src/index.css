@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --bg-canvas: #ffffff;
+    --bg-surface: #f2f2f2;
+    --bg-elevated: #ffffff;
+    --border-subtle: rgba(15, 15, 15, 0.09);
+    --text-primary: #0f0f0f;
+    --text-secondary: #606060;
+    --accent-red: #ff0033;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --bg-canvas: #0f0f0f;
+    --bg-surface: #212121;
+    --bg-elevated: #1a1a1a;
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --text-primary: #f1f1f1;
+    --text-secondary: #aaaaaa;
+    --accent-red: #ff0033;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle horizontal scrollbar for chip bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle YouTube-like vertical scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.55);
+}
+
+/* Authentic YouTube top red loading progress bar */
+@keyframes yt-top-bar {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(0%) scaleX(0.55);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.35);
+  }
+}
+
+.yt-top-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+
+.yt-top-loader::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ff0033;
+  transform-origin: left center;
+  animation: yt-top-bar 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Authentic YouTube player open-arc buffering spinner */
+@keyframes ytp-spinner-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ytp-spinner-dash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
+  }
+  100% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
+  }
+}
+
+.ytp-spinner-svg {
+  animation: ytp-spinner-rotate 1.568s linear infinite;
+}
+
+.ytp-spinner-circle {
+  stroke: #ffffff;
+  stroke-linecap: round;
+  animation: ytp-spinner-dash 1.333s ease-in-out infinite;
+}
+
+/* Subtle YouTube skeleton shimmer */
+@keyframes yt-shimmer {
+  0% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.65;
+  }
+}
+
+.yt-skeleton {
+  animation: yt-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Seamless Windows Electron titlebar drag areas */
+.win-drag-region {
+  -webkit-app-region: drag;
+}
+.win-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

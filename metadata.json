@@ -1,0 +1,6 @@
+{
+  "name": "YouTube Чистый",
+  "description": "Чистая обложка YouTube без шортсов, рекламы, комментариев, лайков и чатов. Только выбранные вами каналы.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

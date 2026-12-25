@@ -1,0 +1,6 @@
+// Include inside android/app/build.gradle within android { ... } block
+applicationVariants.all { variant ->
+    variant.outputs.all {
+        outputFileName = "youtube_clean_atv-${variant.buildType.name}.apk"
+    }
+}
