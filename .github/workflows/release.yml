@@ -113,7 +113,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Type-check
         run: npm run lint
@@ -161,15 +161,26 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDK_MGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDK_MGR" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDK_MGR"
+          (yes || true) | "$SDK_MGR" --licenses > /dev/null
+          "$SDK_MGR" "platform-tools"
 
       - name: Setup Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install dependencies & Capacitor CLI
         run: |
-          npm install --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund \
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps \
             @capacitor/core@^7 \
             @capacitor/cli@^7 \
             @capacitor/android@^7
@@ -243,15 +254,26 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDK_MGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDK_MGR" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDK_MGR"
+          (yes || true) | "$SDK_MGR" --licenses > /dev/null
+          "$SDK_MGR" "platform-tools"
 
       - name: Setup Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install dependencies & Capacitor CLI
         run: |
-          npm install --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund \
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps \
             @capacitor/core@^7 \
             @capacitor/cli@^7 \
             @capacitor/android@^7
@@ -321,8 +343,8 @@ jobs:
       - name: Install dependencies & Electron tooling
         shell: bash
         run: |
-          npm install --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund electron electron-builder
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron electron-builder
 
       - name: Build Windows desktop frontend & executables
         shell: bash
