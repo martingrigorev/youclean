@@ -1,6 +1,17 @@
 node_modules/
 build/
 dist/
+dist-mobile/
+dist-atv/
+dist-desktop/
+dev-dist/
+release/
+out/
+release-assets/
+android_mobile/android/
+android_atv/android/
+capacitor.config.json
+*.keystore
 coverage/
 .DS_Store
 *.log

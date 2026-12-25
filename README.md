@@ -52,4 +52,4 @@ YouTube Limpio es una interfaz minimalista y sin anuncios que elimina Shorts, co
 
 ---
 
-For native build instructions (Android APK, Android TV `_atv` APK, Windows Electron installer & portable), see [BUILD_PLATFORMS.md](./BUILD_PLATFORMS.md).
+For automated **GitHub Actions Releases** (Android APK, Android TV `_atv` APK, Windows installer & portable `.exe`, Web/Server archive) and local build instructions, see [BUILD_PLATFORMS.md](./BUILD_PLATFORMS.md).

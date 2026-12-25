@@ -901,11 +901,70 @@ app.post('/api/video/:videoId/translate-meta', requireAuth, async (req: Authenti
 // --- VITE DEV MIDDLEWARE / STATIC PRODUCTION ---
 async function startServer() {
   if (!isProd) {
+    // Ensure Vite disables HMR and WebSocket transport in proxied iframe dev mode
+    process.env.DISABLE_HMR = 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+        watch: null,
+      },
       appType: 'spa',
     });
+    // Vite 8 still injects /@vite/client with port 24678 even when hmr/ws are false
+    // in middlewareMode. Serve a WebSocket-free stub that keeps dev CSS/TSX working.
+    app.get('/@vite/client', (_req: Request, res: Response) => {
+      res.type('application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    decline() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (!url || !queryToInject) return url;
+  const idx = url.indexOf('#');
+  const hash = idx >= 0 ? url.slice(idx) : '';
+  const base = idx >= 0 ? url.slice(0, idx) : url;
+  return base + (base.includes('?') ? '&' : '?') + queryToInject + hash;
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');

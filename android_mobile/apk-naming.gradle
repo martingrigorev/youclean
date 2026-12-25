@@ -1,5 +1,5 @@
 // Applied automatically by scripts/setup-android-mobile.sh
-applicationVariants.all { variant ->
+android.applicationVariants.all { variant ->
     variant.outputs.all {
         outputFileName = "youtube_clean_mobile-${variant.buildType.name}.apk"
     }
