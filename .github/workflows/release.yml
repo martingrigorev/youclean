@@ -1,4 +1,4 @@
-name: Build & Publish Release (All Platforms)
+name: Build & Publish Release (_standalone)
 
 on:
   push:
@@ -13,10 +13,6 @@ on:
         description: 'Тег релиза (например v1.0.0; пусто = авто)'
         required: false
         type: string
-      api_base_url:
-        description: 'URL сервера API (VITE_API_BASE_URL; пусто = переменная репозитория)'
-        required: false
-        type: string
       prerelease:
         description: 'Отметить релиз как Pre-release'
         required: false
@@ -24,7 +20,7 @@ on:
         type: boolean
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-standalone-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,7 +33,6 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       semver: ${{ steps.meta.outputs.semver }}
-      api_base_url: ${{ steps.meta.outputs.api_base_url }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - name: Checkout
@@ -47,29 +42,22 @@ jobs:
         id: meta
         env:
           INPUT_TAG: ${{ inputs.tag }}
-          INPUT_API_URL: ${{ inputs.api_base_url }}
-          VAR_API_URL: ${{ vars.VITE_API_BASE_URL }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           PKG_VER="$(node -p "require('./package.json').version || '0.0.0'")"
-          if [ "$PKG_VER" = "0.0.0" ] || [ -z "$PKG_VER" ]; then
-            BASE_VER="1.0.0"
-          else
-            BASE_VER="$PKG_VER"
-          fi
+          BASE_VER="$([ "$PKG_VER" = "0.0.0" ] || [ -z "$PKG_VER" ] && echo "1.0.0" || echo "$PKG_VER")"
 
           if [ -n "$INPUT_TAG" ]; then
             TAG="$INPUT_TAG"
           elif [ "$REF_TYPE" = "tag" ]; then
             TAG="$REF_NAME"
           else
-            TAG="v${BASE_VER}-build.${RUN_NUMBER}"
+            TAG="v${BASE_VER}-standalone.${RUN_NUMBER}"
           fi
 
-          # Produce strict X.Y.Z semver for Windows NSIS / electron-builder
           CLEAN_VER="${TAG#v}"
           if printf '%s' "$CLEAN_VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             SEMVER="$CLEAN_VER"
@@ -79,70 +67,15 @@ jobs:
             SEMVER="${MAJOR:-1}.${MINOR:-0}.${RUN_NUMBER}"
           fi
 
-          API_URL="${INPUT_API_URL:-$VAR_API_URL}"
-          API_URL="${API_URL%/}"
+          PRERELEASE="$([ "$INPUT_PRERELEASE" = "true" ] && echo "true" || echo "false")"
 
-          if [ "$INPUT_PRERELEASE" = "true" ]; then
-            PRERELEASE="true"
-          else
-            PRERELEASE="false"
-          fi
-
-          {
-            echo "tag=$TAG"
-            echo "semver=$SEMVER"
-            echo "api_base_url=$API_URL"
-            echo "prerelease=$PRERELEASE"
-          } >> "$GITHUB_OUTPUT"
-
-          echo "Release tag: $TAG"
-          echo "Windows semver: $SEMVER"
-          echo "API URL configured: $([ -n "$API_URL" ] && echo yes || echo no)"
-
-  build-web:
-    name: Build Web / Server Archive
-    needs: prepare
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
-
-      - name: Type-check
-        run: npm run lint
-
-      - name: Build web client & server
-        run: npm run build
-
-      - name: Archive web/server bundle
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          mkdir -p out
-          tar -czf "out/youtube-clean-web-${TAG}.tar.gz" \
-            dist \
-            public \
-            package.json \
-            README.md \
-            .env.example
-          ls -lh out/
-
-      - name: Upload web artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-build
-          path: out/*
-          if-no-files-found: error
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "semver=$SEMVER" >> $GITHUB_OUTPUT
+          echo "prerelease=$PRERELEASE" >> $GITHUB_OUTPUT
+          echo "Release tag: $TAG (standalone)"
 
   build-android-mobile:
-    name: Build Android Smartphone APK
+    name: Build Android Smartphone (_standalone) APK
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -166,11 +99,6 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDK_MGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$SDK_MGR" ]; then
-            echo "ERROR: sdkmanager not found under $SDK_ROOT"
-            exit 1
-          fi
-          echo "Using sdkmanager: $SDK_MGR"
           (yes || true) | "$SDK_MGR" --licenses > /dev/null
           "$SDK_MGR" "platform-tools"
 
@@ -181,17 +109,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund --legacy-peer-deps
           npm install --no-save --no-audit --no-fund --legacy-peer-deps \
-            @capacitor/core@^7 \
-            @capacitor/cli@^7 \
-            @capacitor/android@^7
+            @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
 
-      - name: Scaffold smartphone Android project
-        env:
-          VITE_API_BASE_URL: ${{ needs.prepare.outputs.api_base_url }}
-          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
-        run: bash scripts/setup-android-mobile.sh
-
-      - name: Build smartphone APK
+      - name: Scaffold & Build Standalone Smartphone APK
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -200,11 +120,53 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p out
-          cd android_mobile/android
+          # Build frontend with VITE_STANDALONE=true into dist-mobile
+          VITE_APP_TARGET=mobile VITE_STANDALONE=true VITE_OUT_DIR=dist-mobile npx vite build
+
+          # Setup Capacitor android project for mobile
+          MOBILE_DIR="$GITHUB_WORKSPACE/android_mobile"
+          if [ ! -d "$MOBILE_DIR/android" ]; then
+            node --input-type=module -e '
+              import { writeFileSync } from "node:fs";
+              writeFileSync("capacitor.config.json", JSON.stringify({
+                appId: "ru.cleanyoutube.app_mobile",
+                appName: "YouTube Чистый",
+                webDir: "dist-mobile",
+                server: { androidScheme: "https", cleartext: false },
+                android: { path: "android_mobile/android", backgroundColor: "#0f0f0f", appendUserAgent: "CleanYTMobile Standalone" }
+              }, null, 2));
+            '
+            npx cap add android
+          fi
+
+          cp "$MOBILE_DIR/AndroidManifest.xml" "$MOBILE_DIR/android/app/src/main/AndroidManifest.xml"
+          mkdir -p "$MOBILE_DIR/android/app/src/main/res/values"
+          mkdir -p "$MOBILE_DIR/android/app/src/main/java/ru/cleanyoutube/app_mobile"
+          cp "$MOBILE_DIR/res/values/strings.xml" "$MOBILE_DIR/android/app/src/main/res/values/strings.xml"
+          cp "$MOBILE_DIR/MainActivity.java" "$MOBILE_DIR/android/app/src/main/java/ru/cleanyoutube/app_mobile/MainActivity.java"
+
+          GRADLE_FILE="$MOBILE_DIR/android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ] && ! grep -q "apk-naming.gradle" "$GRADLE_FILE"; then
+            echo "" >> "$GRADLE_FILE"
+            echo "apply from: '../../apk-naming.gradle'" >> "$GRADLE_FILE"
+          fi
+
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("capacitor.config.json", JSON.stringify({
+              appId: "ru.cleanyoutube.app_mobile",
+              appName: "YouTube Чистый",
+              webDir: "dist-mobile",
+              server: { androidScheme: "https", cleartext: false },
+              android: { path: "android_mobile/android", backgroundColor: "#0f0f0f", appendUserAgent: "CleanYTMobile Standalone" }
+            }, null, 2));
+          '
+          npx cap sync android
+
+          cd "$MOBILE_DIR/android"
           chmod +x gradlew
 
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            echo "Building signed RELEASE APK for smartphones..."
             KEYSTORE_PATH="$GITHUB_WORKSPACE/release-mobile.keystore"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
             KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
@@ -213,29 +175,21 @@ jobs:
               -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASS"
-            APK_SRC="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
-            cp "$APK_SRC" "$GITHUB_WORKSPACE/out/youtube_clean_mobile-${TAG}.apk"
+            cp "$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)" "$GITHUB_WORKSPACE/out/youtube_clean_mobile_standalone-${TAG}.apk"
           else
-            echo "Keystore secrets not set — building installable DEBUG APK for smartphones..."
             ./gradlew assembleDebug --no-daemon
-            APK_SRC="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
-            cp "$APK_SRC" "$GITHUB_WORKSPACE/out/youtube_clean_mobile-${TAG}-debug.apk"
+            cp "$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)" "$GITHUB_WORKSPACE/out/youtube_clean_mobile_standalone-${TAG}-debug.apk"
           fi
-          ls -lh "$GITHUB_WORKSPACE/out/"
 
-      - name: Cleanup keystore
-        if: always()
-        run: rm -f "$GITHUB_WORKSPACE/release-mobile.keystore"
-
-      - name: Upload smartphone APK
+      - name: Upload smartphone APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-mobile-apk
+          name: android-mobile-standalone-apk
           path: out/*.apk
           if-no-files-found: error
 
   build-android-atv:
-    name: Build Android TV (_atv) APK
+    name: Build Android TV (_atv standalone) APK
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -259,11 +213,6 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDK_MGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$SDK_MGR" ]; then
-            echo "ERROR: sdkmanager not found under $SDK_ROOT"
-            exit 1
-          fi
-          echo "Using sdkmanager: $SDK_MGR"
           (yes || true) | "$SDK_MGR" --licenses > /dev/null
           "$SDK_MGR" "platform-tools"
 
@@ -274,17 +223,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund --legacy-peer-deps
           npm install --no-save --no-audit --no-fund --legacy-peer-deps \
-            @capacitor/core@^7 \
-            @capacitor/cli@^7 \
-            @capacitor/android@^7
+            @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
 
-      - name: Scaffold Android TV (_atv) project
-        env:
-          VITE_API_BASE_URL: ${{ needs.prepare.outputs.api_base_url }}
-          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
-        run: bash scripts/setup-android-atv.sh
-
-      - name: Build Android TV APK
+      - name: Scaffold & Build Standalone Android TV APK
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -293,11 +234,54 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p out
-          cd android_atv/android
+          # Build frontend with VITE_STANDALONE=true into dist-atv
+          VITE_APP_TARGET=atv VITE_STANDALONE=true VITE_OUT_DIR=dist-atv npx vite build
+
+          ATV_DIR="$GITHUB_WORKSPACE/android_atv"
+          if [ ! -d "$ATV_DIR/android" ]; then
+            node --input-type=module -e '
+              import { writeFileSync } from "node:fs";
+              writeFileSync("capacitor.config.json", JSON.stringify({
+                appId: "ru.cleanyoutube.app_atv",
+                appName: "YouTube Чистый _atv",
+                webDir: "dist-atv",
+                server: { androidScheme: "https", cleartext: false },
+                android: { path: "android_atv/android", backgroundColor: "#0f0f0f", appendUserAgent: "CleanYTTV Leanback Standalone" }
+              }, null, 2));
+            '
+            npx cap add android
+          fi
+
+          cp "$ATV_DIR/AndroidManifest.xml" "$ATV_DIR/android/app/src/main/AndroidManifest.xml"
+          mkdir -p "$ATV_DIR/android/app/src/main/res/drawable"
+          mkdir -p "$ATV_DIR/android/app/src/main/res/values"
+          mkdir -p "$ATV_DIR/android/app/src/main/java/ru/cleanyoutube/app_atv"
+          cp "$GITHUB_WORKSPACE/public/tv-banner-320x180.png" "$ATV_DIR/android/app/src/main/res/drawable/tv_banner.png"
+          cp "$ATV_DIR/res/values/strings.xml" "$ATV_DIR/android/app/src/main/res/values/strings.xml"
+          cp "$ATV_DIR/MainActivity.java" "$ATV_DIR/android/app/src/main/java/ru/cleanyoutube/app_atv/MainActivity.java"
+
+          GRADLE_FILE="$ATV_DIR/android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ] && ! grep -q "apk-naming.gradle" "$GRADLE_FILE"; then
+            echo "" >> "$GRADLE_FILE"
+            echo "apply from: '../../apk-naming.gradle'" >> "$GRADLE_FILE"
+          fi
+
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("capacitor.config.json", JSON.stringify({
+              appId: "ru.cleanyoutube.app_atv",
+              appName: "YouTube Чистый _atv",
+              webDir: "dist-atv",
+              server: { androidScheme: "https", cleartext: false },
+              android: { path: "android_atv/android", backgroundColor: "#0f0f0f", appendUserAgent: "CleanYTTV Leanback Standalone" }
+            }, null, 2));
+          '
+          npx cap sync android
+
+          cd "$ATV_DIR/android"
           chmod +x gradlew
 
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            echo "Building signed RELEASE APK for Android TV (_atv)..."
             KEYSTORE_PATH="$GITHUB_WORKSPACE/release-atv.keystore"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
             KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
@@ -306,29 +290,21 @@ jobs:
               -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASS"
-            APK_SRC="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
-            cp "$APK_SRC" "$GITHUB_WORKSPACE/out/youtube_clean_atv-${TAG}.apk"
+            cp "$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)" "$GITHUB_WORKSPACE/out/youtube_clean_atv_standalone-${TAG}.apk"
           else
-            echo "Keystore secrets not set — building installable DEBUG APK for Android TV (_atv)..."
             ./gradlew assembleDebug --no-daemon
-            APK_SRC="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
-            cp "$APK_SRC" "$GITHUB_WORKSPACE/out/youtube_clean_atv-${TAG}-debug.apk"
+            cp "$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)" "$GITHUB_WORKSPACE/out/youtube_clean_atv_standalone-${TAG}-debug.apk"
           fi
-          ls -lh "$GITHUB_WORKSPACE/out/"
 
-      - name: Cleanup keystore
-        if: always()
-        run: rm -f "$GITHUB_WORKSPACE/release-atv.keystore"
-
-      - name: Upload Android TV APK
+      - name: Upload Android TV APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-atv-apk
+          name: android-atv-standalone-apk
           path: out/*.apk
           if-no-files-found: error
 
   build-windows:
-    name: Build Windows Installer & Portable (.exe)
+    name: Build Windows Standalone Installer & Portable (.exe)
     needs: prepare
     runs-on: windows-latest
     steps:
@@ -346,30 +322,32 @@ jobs:
           npm install --no-audit --no-fund --legacy-peer-deps
           npm install --no-save --no-audit --no-fund --legacy-peer-deps electron electron-builder
 
-      - name: Build Windows desktop frontend & executables
+      - name: Build Windows desktop standalone frontend & executables
         shell: bash
         env:
-          VITE_API_BASE_URL: ${{ needs.prepare.outputs.api_base_url }}
           WIN_SEMVER: ${{ needs.prepare.outputs.semver }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          npm run build:win-web
+          npm run build:win-standalone
           npx electron-builder --win --config electron-builder.yml --publish never \
+            --config.productName="YouTube Чистый Standalone" \
+            --config.directories.output="release-standalone" \
+            --config.nsis.artifactName="YouTube-Clean-Standalone-Setup-\${version}.\${ext}" \
+            --config.portable.artifactName="YouTube-Clean-Standalone-Portable-\${version}.\${ext}" \
             --config.extraMetadata.version="$WIN_SEMVER"
-          ls -lh release/
+          ls -lh release-standalone/
 
-      - name: Upload Windows builds
+      - name: Upload Windows standalone builds
         uses: actions/upload-artifact@v4
         with:
-          name: windows-builds
-          path: release/*.exe
+          name: windows-standalone-builds
+          path: release-standalone/*.exe
           if-no-files-found: error
 
   release:
-    name: Publish GitHub Release
+    name: Publish GitHub Release (_standalone)
     needs:
       - prepare
-      - build-web
       - build-android-mobile
       - build-android-atv
       - build-windows
@@ -394,23 +372,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: YouTube Clean ${{ needs.prepare.outputs.tag }}
+          name: YouTube Clean Standalone ${{ needs.prepare.outputs.tag }}
           draft: false
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
-          make_latest: ${{ needs.prepare.outputs.prerelease == 'true' && 'false' || 'true' }}
+          make_latest: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: release-assets/*
           body: |
-            ## YouTube Clean / YouTube Чистый / YouTube Limpio — `${{ needs.prepare.outputs.tag }}`
+            ## YouTube Clean Standalone / YouTube Чистый Standalone — `${{ needs.prepare.outputs.tag }}`
 
-            **Сборки для всех платформ / All Platform Builds / Compilaciones para todas las plataformas:**
+            **Автономные версии без сервера (всё работает прямо на устройстве через localStorage и RSS YouTube):**
 
-            - **Android (смартфоны / smartphones):** `youtube_clean_mobile-*.apk` (`ru.cleanyoutube.app_mobile`)
-            - **Android TV (`_atv`):** `youtube_clean_atv-*.apk` (`ru.cleanyoutube.app_atv`)
-            - **Windows Installer (NSIS):** `YouTube-Clean-Setup-${{ needs.prepare.outputs.semver }}.exe`
-            - **Windows Portable:** `YouTube-Clean-Portable-${{ needs.prepare.outputs.semver }}.exe`
-            - **Web / Server (Node.js + SQLite):** `youtube-clean-web-${{ needs.prepare.outputs.tag }}.tar.gz`
+            - **Android (смартфоны):** `youtube_clean_mobile_standalone-*.apk` (`ru.cleanyoutube.app_mobile`)
+            - **Android TV:** `youtube_clean_atv_standalone-*.apk` (`ru.cleanyoutube.app_atv`)
+            - **Windows Installer (NSIS):** `YouTube-Clean-Standalone-Setup-${{ needs.prepare.outputs.semver }}.exe`
+            - **Windows Portable:** `YouTube-Clean-Standalone-Portable-${{ needs.prepare.outputs.semver }}.exe`
             - **Checksums:** `SHA256SUMS.txt`
-
-            > **Примечание:** если секреты подписи (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`) не заданы в GitHub Secrets, APK автоматически собираются в устанавливаемом debug-подписанном виде. Чтобы вшить адрес сервера по умолчанию, задайте переменную репозитория `VITE_API_BASE_URL`.
